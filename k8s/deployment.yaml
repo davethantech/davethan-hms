@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: davethan-hms-app
+  namespace: davethan-prod
+  labels:
+    app: davethan-hms
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: davethan-hms
+  template:
+    metadata:
+      labels:
+        app: davethan-hms
+    spec:
+      containers:
+      - name: davethan-hms
+        image: registry.davethan.io/davethan-hms:v2.5.0
+        ports:
+        - containerPort: 3000
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: davethan-secrets
+              key: database-url

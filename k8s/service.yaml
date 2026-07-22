@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: davethan-hms-service
+  namespace: davethan-prod
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 3000
+  selector:
+    app: davethan-hms
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: davethan-hms-ingress
+  namespace: davethan-prod
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - hms.davethan.io
+    secretName: davethan-hms-tls
+  rules:
+  - host: hms.davethan.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: davethan-hms-service
+            port:
+              number: 80
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: davethan-hms-hpa
+  namespace: davethan-prod
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: davethan-hms-app
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 75

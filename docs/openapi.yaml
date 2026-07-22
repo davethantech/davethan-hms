@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: Davethan HMS Enterprise API
+  description: Multi-Tenant RESTful & AI Co-Pilot API Specification for Davethan HMS
+  version: 2.5.0
+  contact:
+    name: Davethan Technologies API Support
+    email: api-support@davethan.io
+servers:
+  - url: https://hms.davethan.io/api/v1
+    description: Production Cloud Gateway
+  - url: http://localhost:3000/api/v1
+    description: Local Sandbox
+
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate user & issue JWT with MFA claim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Successful Authentication
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken:
+                    type: string
+                  role:
+                    type: string
+
+  /reservations:
+    get:
+      summary: List reservations with multi-property filter
+      parameters:
+        - name: propertyId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Array of Reservations
+    post:
+      summary: Create new walk-in or group reservation
+      responses:
+        '201':
+          description: Reservation created successfully
+
+  /ai/yield-recommendation:
+    post:
+      summary: Calculate dynamic room rate recommendations using AI
+      responses:
+        '200':
+          description: AI Smart Pricing Recommendation

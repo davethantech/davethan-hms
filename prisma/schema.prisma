@@ -1,0 +1,212 @@
+// Davethan HMS - Prisma Multi-tenant Enterprise Database Schema
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  SYSTEM_ADMIN
+  HOTEL_OWNER
+  CORPORATE_MANAGER
+  GENERAL_MANAGER
+  FRONT_OFFICE_MANAGER
+  RECEPTIONIST
+  HOUSEKEEPING_MANAGER
+  HOUSEKEEPING_STAFF
+  RESTAURANT_MANAGER
+  WAITER
+  KITCHEN_STAFF
+  CHEF
+  MAINTENANCE_MANAGER
+  MAINTENANCE_STAFF
+  FINANCE_MANAGER
+  ACCOUNTANT
+  HR_MANAGER
+  PROCUREMENT_OFFICER
+  STORE_MANAGER
+  GUEST
+  TRAVEL_AGENT
+  CORPORATE_CLIENT
+}
+
+enum ReservationStatus {
+  UNCONFIRMED
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+  NO_SHOW
+  WAITLISTED
+}
+
+enum RoomStatus {
+  VACANT_CLEAN
+  VACANT_DIRTY
+  OCCUPIED_CLEAN
+  OCCUPIED_DIRTY
+  INSPECTION_REQUIRED
+  OUT_OF_ORDER
+  BLOCKED
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  PAID
+  REFUNDED
+  PARTIALLY_PAID
+  FAILED
+}
+
+model Tenant {
+  id           String     @id @default(uuid())
+  name         String
+  code         String     @unique
+  plan         String     @default("ENTERPRISE")
+  status       String     @default("ACTIVE")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  properties   Property[]
+  users        User[]
+  auditLogs    AuditLog[]
+}
+
+model Property {
+  id           String        @id @default(uuid())
+  tenantId     String
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name         String
+  code         String
+  currency     String        @default("USD")
+  timezone     String        @default("UTC")
+  address      String
+  country      String
+  taxRate      Float         @default(12.5)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  rooms        Room[]
+  roomTypes    RoomType[]
+  reservations Reservation[]
+  orders       POSOrder[]
+  inventory    InventoryItem[]
+}
+
+model User {
+  id           String     @id @default(uuid())
+  tenantId     String
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  email        String     @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         Role       @default(RECEPTIONIST)
+  mfaEnabled   Boolean    @default(true)
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  auditLogs    AuditLog[]
+}
+
+model RoomType {
+  id          String   @id @default(uuid())
+  propertyId  String
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  name        String   // e.g. Presidential Suite, Executive Deluxe
+  code        String
+  basePrice   Float
+  maxGuests   Int
+  description String?
+  rooms       Room[]
+}
+
+model Room {
+  id           String        @id @default(uuid())
+  propertyId   String
+  property     Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  roomTypeId   String
+  roomType     RoomType      @relation(fields: [roomTypeId], references: [id])
+  roomNumber   String
+  floor        Int
+  status       RoomStatus    @default(VACANT_CLEAN)
+  keyCardCode  String?
+  reservations Reservation[]
+}
+
+model Guest {
+  id           String        @id @default(uuid())
+  firstName    String
+  lastName     String
+  email        String        @unique
+  phone        String
+  idType       String?       // Passport, Driver License
+  idNumber     String?
+  loyaltyTier  String        @default("PLATINUM")
+  preferences  String?       // JSON object of guest choices
+  reservations Reservation[]
+}
+
+model Reservation {
+  id           String            @id @default(uuid())
+  propertyId   String
+  property     Property          @relation(fields: [propertyId], references: [id])
+  roomId       String?
+  room         Room?             @relation(fields: [roomId], references: [id])
+  guestId      String
+  guest        Guest             @relation(fields: [guestId], references: [id])
+  checkIn      DateTime
+  checkOut     DateTime
+  status       ReservationStatus @default(CONFIRMED)
+  totalAmount  Float
+  paidAmount   Float             @default(0.0)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  folios       Folio[]
+}
+
+model Folio {
+  id            String      @id @default(uuid())
+  reservationId String
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+  description   String
+  amount        Float
+  status        PaymentStatus @default(PENDING)
+  createdAt     DateTime    @default(now())
+}
+
+model POSOrder {
+  id          String   @id @default(uuid())
+  propertyId  String
+  property    Property @relation(fields: [propertyId], references: [id])
+  tableNumber String
+  serverName  String
+  totalAmount Float
+  status      String   // PREPARING, SERVED, BILLED
+  createdAt   DateTime @default(now())
+}
+
+model InventoryItem {
+  id          String   @id @default(uuid())
+  propertyId  String
+  property    Property @relation(fields: [propertyId], references: [id])
+  name        String
+  category    String
+  quantity    Int
+  minLevel    Int
+  unitPrice   Float
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  details   String
+  ipAddress String?
+  createdAt DateTime @default(now())
+}
